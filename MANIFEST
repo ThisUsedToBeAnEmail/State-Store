@@ -40,6 +40,7 @@ t/15-txn.t
 t/16-txn-rollback.t
 t/17-checkpoint.t
 t/18-abi.t
+t/19-past-future.t
 t/manifest.t
 t/pod-coverage.t
 t/pod.t
@@ -56,5 +57,3 @@ xt/abi-consumer/Consumer.xs
 xt/abi-consumer/Makefile.PL
 xt/abi-consumer/lib/State/Store/ABI/Consumer.pm
 xt/boilerplate.t
-META.yml                                 Module YAML meta-data (added by MakeMaker)
-META.json                                Module JSON meta-data (added by MakeMaker)

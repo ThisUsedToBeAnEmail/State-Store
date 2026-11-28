@@ -1,0 +1,105 @@
+State::Store benchmarks
+
+Five scripts. Three compare a store with the plain Perl way of doing the
+same job using the core Benchmark module, timing each case for a length of
+time rather than a count; limit.pl and memory.pl measure fixed work.
+
+    perl Makefile.PL && make
+    perl bench/swap.pl [SIZE]       one change to a map in a store, against by hand
+    perl bench/undo.pl [SIZE]       undo, against stacks of hash copies and dclones
+    perl bench/txn.pl               100 changes in a transaction, against one by one
+    perl bench/limit.pl [CHANGES]   changes under history limits, against none
+    perl bench/memory.pl            resident memory of undo steps, against copies
+
+They load the build in ../blib, and need HAMT installed or in PERL5LIB.
+STORE_BENCH_SECONDS sets how long each Benchmark case runs (default 1).
+memory.pl reads `ps` and forks, so it needs a Unix.
+
+
+WHAT THE NUMBERS BELOW ARE
+
+One run of each script on one machine, at the default duration:
+
+    Apple M5, macOS 26.4.1, Apple clang 21.0.0
+    perl 5.42.0, threaded, darwin; HAMT 0.01
+    14 October 2026
+
+They are not averaged and they move by several percent from run to run.
+
+
+THE SHORT VERSION
+
+    one undo step on a 10,000-key map   10,000 x faster than restoring a hash copy
+    100 changes then 100 undos           3,000 x faster than a stack of hash copies
+                                         1,250 x faster than a stack of dclones
+    10,000 undo steps, memory            1/1,043 of 10,000 hash copies
+    100 changes in a transaction           8% faster than one by one; 18% with a watcher
+    a change under a history limit       1.15 x a change with none
+    swap on a map, against by hand       1.7 x, with the sub made once
+                                         1.26 x, with a closure made each call on both sides
+
+Where it costs: a change through a store is a method call, a call of the sub
+it is given, a copy of the value and a step recorded, on top of the change
+itself. That is about 200 nanoseconds a change. Making a new closure for each
+call, as swap(sub { ... }) written inline does, costs perl another 260
+nanoseconds whether or not a store is involved; Benchmark's figures below
+include it on the store's side only.
+
+
+THE FULL OUTPUT
+
+swap.pl, a map of 10,000 keys, every store keeping its last 1,000 steps:
+
+                        Rate
+    swap, 10 watchers  714566/s
+    swap, validator   1298354/s
+    swap, 1 watcher   1349271/s
+    swap              1484634/s
+    set               2548621/s
+    by hand           3709585/s
+
+  The same as fixed work, 200,000 changes, CPU time, best of five:
+
+    by hand                            279 ns each
+    by hand, closure made each time    539 ns each
+    swap, sub made once                456 ns each
+    swap, closure made each time       680 ns each
+    swap, no limit                     516 ns each
+    swap, limit 0                      413 ns each
+    set, no limit                      433 ns each
+
+undo.pl, a map of 10,000 keys:
+
+    one step back and one forward
+    hash restore, twice          628/s
+    dclone restore, twice        764/s
+    store undo, redo         6733974/s
+
+    100 changes, then 100 undos
+    stack of hash copies        6.14/s
+    stack of dclones            14.6/s
+    store                      18270/s
+
+txn.pl, 100 changes to a map of 10,000 keys:
+
+                       0 watchers   1 watcher
+    one by one           14638/s     13151/s
+    in a transaction     15753/s     15583/s
+
+limit.pl, 1,000,000 changes of a number, CPU time, best of five:
+
+    no limit       104 ms   104 ns a change
+    limit 1,000    120 ms   120 ns a change
+    limit 10       113 ms   113 ns a change
+    limit 0         80 ms    80 ns a change
+
+  A limit is kept by letting the past grow 32 steps beyond it and then
+  cutting it back in one go. Cutting it on every change made a change at a
+  limit of 1,000 cost 644 ns against 479 ns with no limit; batched, 459.
+
+memory.pl:
+
+    undo steps on a 10,000-key map, one key changed each step
+      10,000 steps in a store                     9.8 MB
+      100 copies of the hash                    102.0 MB
+      10,000 steps in a store are 1/1043 of 10,000 copies
