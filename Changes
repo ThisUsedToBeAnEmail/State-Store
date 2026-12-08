@@ -1,6 +1,6 @@
 Revision history for State-Store
 
-0.02    2026-11-13
+0.02    2026-11-28
         - past and future: the values undo and redo would reach, read
           without moving, for a program that keeps a store's history itself
         - new takes past and future, to build a store with that history;
